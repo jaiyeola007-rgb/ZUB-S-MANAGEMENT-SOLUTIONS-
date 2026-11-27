@@ -1,106 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#1a237e">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="ZUB Management">
-  <title>ZUB'S SOLUTIONS — Management Solutions</title>
-
-  <!-- GAS deployment URL configured ✅ (updated 2026-09-22) -->
-
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      width: 100%; height: 100%;
-      overflow: hidden;
-      background: #1a237e;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    }
-
-    /* Full-screen iframe — no borders, no scrollbars on the wrapper */
-    #app-frame {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
-    }
-
-    /* Loading screen shown while the iframe boots */
-    #loader {
-      position: fixed;
-      inset: 0;
-      background: #1a237e;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 20px;
-      z-index: 9999;
-      transition: opacity .4s ease;
-    }
-    #loader.hidden { opacity: 0; pointer-events: none; }
-
-    .loader-logo {
-      font-size: 48px;
-      font-weight: 900;
-      color: #fff;
-      letter-spacing: -1px;
-      text-align: center;
-      line-height: 1.1;
-    }
-    .loader-sub {
-      font-size: 13px;
-      color: rgba(255,255,255,.65);
-      letter-spacing: 2px;
-      text-transform: uppercase;
-    }
-    .loader-spinner {
-      width: 36px;
-      height: 36px;
-      border: 3px solid rgba(255,255,255,.2);
-      border-top-color: #ffd54f;
-      border-radius: 50%;
-      animation: spin .8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a237e">
+<title>ZUB'S SOLUTIONS - Avila Goldmine</title>
+<style>
+  :root{--bg:#f4f6fb;--ink:#1a237e;--card:#fff;--muted:#5c6370}
+  @media (prefers-color-scheme:dark){:root{--bg:#10131f;--ink:#c5cae9;--card:#1a1f33;--muted:#9aa3b8}}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);font-family:system-ui,Arial,sans-serif}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.12);padding:32px 28px;max-width:360px;margin:16px;text-align:center}
+  h1{margin:0 0 4px;font-size:22px;color:var(--ink)}
+  p{margin:0 0 22px;color:var(--muted);font-size:14px}
+  a.btn{display:block;background:#1a237e;color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:10px}
+</style>
 </head>
 <body>
-
-  <!-- Loading splash (disappears once iframe loads) -->
-  <div id="loader">
-    <div class="loader-logo">ZUB'S<br>SOLUTIONS</div>
-    <div class="loader-sub">Management Solutions</div>
-    <div class="loader-spinner"></div>
+  <div class="card">
+    <h1>ZUB'S SOLUTIONS</h1>
+    <p>Avila Goldmine Limited</p>
+    <a class="btn" href="https://script.google.com/macros/s/AKfycbx6vKP9vKFxQr8NHv197hUkqkaIebPRaKfdGyOP_MsgsnG369a6f5iIeZ3PIOr1rIzb9Q/exec">Open the app</a>
   </div>
-
-  <iframe
-    id="app-frame"
-    src="https://script.google.com/macros/s/AKfycbwxKu1tDhI7mm8HNsLR3YwQZ7Ohvi4DAgQvrVhNWc8Ufd3_FXeeRfLU-Ca_UzMQE-PS7A/exec?embedded=true"
-    allow="camera; microphone; geolocation"
-    loading="eager"
-  ></iframe>
-
-  <script>
-    // Hide the loading screen once the iframe has loaded
-    document.getElementById('app-frame').addEventListener('load', function() {
-      var loader = document.getElementById('loader');
-      loader.classList.add('hidden');
-      setTimeout(function() { loader.style.display = 'none'; }, 450);
-    });
-
-    // Fallback: hide loader after 8 seconds regardless
-    setTimeout(function() {
-      var loader = document.getElementById('loader');
-      if (loader) { loader.classList.add('hidden'); setTimeout(function(){ loader.style.display='none'; }, 450); }
-    }, 8000);
-  </script>
 </body>
 </html>
