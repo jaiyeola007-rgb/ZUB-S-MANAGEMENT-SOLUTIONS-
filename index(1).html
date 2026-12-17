@@ -216,6 +216,18 @@
       } catch (e) {}
     })();
 
+    // Location for the portal's personal greeting (Google blocks location inside its own frame, so the app asks this page)
+    window.addEventListener('message', function(e) {
+      if (!e.data || e.data.zub !== 'getLocation' || !e.source) return;
+      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin)) return;
+      var reply = function(m) { try { e.source.postMessage(m, e.origin); } catch (x) {} };
+      if (!navigator.geolocation) { reply({ zub: 'location', error: 'unsupported' }); return; }
+      navigator.geolocation.getCurrentPosition(
+        function(p) { reply({ zub: 'location', lat: p.coords.latitude, lng: p.coords.longitude }); },
+        function(err) { reply({ zub: 'location', error: String(err && err.code) }); },
+        { timeout: 8000, maximumAge: 1800000 });
+    });
+
     // Fallback: hide loader after 8 seconds regardless
     setTimeout(function() {
       var loader = document.getElementById('loader');
