@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a237e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ZUB Management">
+  <title>ZUB'S SOLUTIONS — Management Portal</title>
+  <!-- Installable app (iPhone: Share > Add to Home Screen; Android: Install app) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <!-- GAS deployment URL configured ✅ (updated 2026-09-22) -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #1a237e;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* Full-screen iframe — no borders, no scrollbars on the wrapper */
+    #app-frame {
+      position: fixed;
+      /* keep the portal clear of the iPhone notch / status bar and home bar */
+      top: env(safe-area-inset-top, 0px);
+      bottom: env(safe-area-inset-bottom, 0px);
+      left: env(safe-area-inset-left, 0px);
+      right: env(safe-area-inset-right, 0px);
+      width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      border: none;
+      display: block;
+    }
+
+    /* Loading screen shown while the iframe boots */
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: #1a237e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      z-index: 9999;
+      transition: opacity .4s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+
+    .loader-logo {
+      font-size: 48px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: -1px;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .loader-sub {
+      font-size: 13px;
+      color: rgba(255,255,255,.65);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .loader-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(255,255,255,.2);
+      border-top-color: #ffd54f;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Evidence camera (opened from the portal when the camera cannot start inside Google's frame) ── */
+    #cap { position: fixed; inset: 0; z-index: 20000; display: none; flex-direction: column; background: #0b0f14; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+    body.cap-mode #cap { display: flex; }
+    body.cap-mode #app-frame, body.cap-mode #loader, body.cap-mode #notify-bar { display: none !important; }
+    #cap { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+    #ios-install { position: fixed; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 10001; display: none; align-items: center; gap: 10px; background: #fff; color: #1a237e; border-radius: 14px; padding: 12px 12px 12px 14px; box-shadow: 0 8px 28px #0007; font-size: 14px; line-height: 1.35; }
+    #ios-install b { font-weight: 800; } #ios-install button { margin-left: auto; background: #1a237e; color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+    #cap #cap-top { padding: 12px 16px; background: #111820; border-bottom: 1px solid #222; }
+    #cap #cap-top b { font-size: 17px; } #cap #cap-top div { font-size: 13px; color: #9fb0c0; margin-top: 2px; }
+    #cap #cap-stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; }
+    #cap video, #cap #cap-shot { max-width: 100%; max-height: 100%; }
+    #cap #cap-clock { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px; background: rgba(0,0,0,.65); color: #ffeb3b; font: bold 13px/1.3 Arial, sans-serif; text-align: center; }
+    #cap #cap-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; font-size: 15px; line-height: 1.45; }
+    #cap #cap-bar { display: flex; gap: 10px; justify-content: center; padding: 14px; background: #111820; border-top: 1px solid #222; }
+    #cap button { padding: 13px 24px; border: none; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; background: #fff; color: #111; }
+    #cap button.alt { background: #455a64; color: #fff; } #cap button.go { background: #2e7d32; color: #fff; }
+    #cap .spin { width: 34px; height: 34px; border: 4px solid #ffffff33; border-top-color: #fff; border-radius: 50%; animation: spin .9s linear infinite; }
+    #cap .card { max-width: 440px; border-radius: 12px; padding: 16px; text-align: left; }
+    #cap .ok { background: #e8f5e9; color: #1b5e20; border: 1.5px solid #a5d6a7; } #cap .bad { background: #ffebee; color: #b71c1c; border: 1.5px solid #ef9a9a; } #cap .rev { background: #fff3e0; color: #e65100; border: 1.5px solid #ffcc80; }
+    #cap .card h3 { margin: 0 0 6px; font-size: 17px; } #cap .card p { margin: 6px 0 0; font-size: 13px; color: #333; }
+  </style>
+</head>
+<body>
+
+  <!-- Evidence camera screen (only shown when the portal opens this page with a camera session) -->
+  <div id="cap">
+    <div id="cap-top"><b>&#128247; Snap evidence</b><div id="cap-task"></div></div>
+    <div id="cap-stage">
+      <video id="cap-video" playsinline muted style="display:none"></video>
+      <img id="cap-shot" alt="" style="display:none">
+      <div id="cap-clock" style="display:none"></div>
+      <div id="cap-msg"><div class="spin"></div><div>Starting the camera&hellip;</div></div>
+    </div>
+    <div id="cap-bar"></div>
+  </div>
+
+  <!-- Loading splash (disappears once iframe loads) -->
+  <div id="loader">
+    <div class="loader-logo">ZUB'S<br>SOLUTIONS</div>
+    <div class="loader-sub">Management Portal</div>
+    <div class="loader-spinner"></div>
+  </div>
+
+  <!-- iPhone: how to install as an app (shown once in Safari, never inside the installed app) -->
+  <div id="ios-install">
+    <span>&#128241; Install <b>ZUB Management</b> on this iPhone: tap <b>Share</b> &#x2191; then <b>Add to Home Screen</b>.</span>
+    <button id="ios-install-x">OK</button>
+  </div>
+
+  <!-- Message-alert helper: lets the portal pop up desktop notifications for new Founders Desk chat -->
+  <div id="notify-bar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:10000;background:#1B2A4A;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;font-size:13px;box-shadow:0 6px 22px #0006;align-items:center;gap:10px;">
+    <span>&#128276; Get a pop-up when a new Founders Desk message arrives?</span>
+    <button id="notify-yes" style="background:#ffd54f;color:#1a237e;border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;">Turn on</button>
+    <button id="notify-no" style="background:transparent;color:#fff;border:0;padding:6px 10px;cursor:pointer;opacity:.7;">Not now</button>
+  </div>
+
+  <iframe
+    id="app-frame"
+    data-src="https://script.google.com/macros/s/AKfycbwxKu1tDhI7mm8HNsLR3YwQZ7Ohvi4DAgQvrVhNWc8Ufd3_FXeeRfLU-Ca_UzMQE-PS7A/exec?embedded=true"
+    allow="camera *; microphone *; geolocation *; clipboard-write *; fullscreen *"
+    loading="eager"
+  ></iframe>
+
+  <script>
+    // Camera mode: the portal opens this same page with #d=... to snap evidence outside Google's frame
+    var CAP_MODE = /^#d=/.test(location.hash);
+    if (CAP_MODE) { document.body.classList.add('cap-mode'); document.title = "Snap evidence"; }
+    else { var f0 = document.getElementById('app-frame'); f0.src = f0.getAttribute('data-src'); }
+  </script>
+  <script>
+    // Hide the loading screen once the iframe has loaded
+    document.getElementById('app-frame').addEventListener('load', function() {
+      var loader = document.getElementById('loader');
+      loader.classList.add('hidden');
+      setTimeout(function() { loader.style.display = 'none'; }, 450);
+    });
+
+
+    // ── Founders Desk message alerts ─────────────────────────────────────
+    (function() {
+      var frame = document.getElementById('app-frame');
+      var bar = document.getElementById('notify-bar');
+      var baseTitle = document.title, flash = null, unread = 0;
+      function stopFlash() { if (flash) { clearInterval(flash); flash = null; } unread = 0; document.title = baseTitle; }
+      window.addEventListener('focus', stopFlash);
+      document.addEventListener('visibilitychange', function() { if (!document.hidden) stopFlash(); });
+      function showBar() {
+        if (!('Notification' in window) || Notification.permission !== 'default') return;
+        try { if (localStorage.getItem('zubNotifyNo') === '1') return; } catch (e) {}
+        bar.style.display = 'flex';
+      }
+      document.getElementById('notify-yes').onclick = function() {
+        bar.style.display = 'none';
+        Notification.requestPermission();
+      };
+      document.getElementById('notify-no').onclick = function() {
+        bar.style.display = 'none';
+        try { localStorage.setItem('zubNotifyNo', '1'); } catch (e) {}
+      };
+      /* incoming-call ring from this page, so it is heard even when the portal is in a background tab */
+      window.__zubWrapRing = 1;   /* this page rings for calls itself */
+      var ring = { ac: null, g: null, n: null, t: null };
+      function ringStop() {
+        try { if (ring.g) ring.g.disconnect(); } catch (x) {} ring.g = null;
+        try { if (ring.n) ring.n.close(); } catch (x) {} ring.n = null;
+        if (ring.t) { clearTimeout(ring.t); ring.t = null; }
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (x) {}
+      }
+      function ringStart() {
+        ringStop();
+        try {
+          if (!ring.ac) ring.ac = new (window.AudioContext || window.webkitAudioContext)();
+          if (ring.ac.state === 'suspended') ring.ac.resume();
+          var ac = ring.ac, t0 = ac.currentTime + 0.05, g0 = ac.createGain(); g0.connect(ac.destination); ring.g = g0;
+          for (var i = 0; i < 30; i++) [0, 0.4].forEach(function(off) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = off ? 480 : 440; g.gain.value = 0.16; o.connect(g); g.connect(g0); o.start(t0 + i * 3 + off); o.stop(t0 + i * 3 + off + 0.35); });
+        } catch (x) {}
+        try { if (navigator.vibrate) navigator.vibrate([600, 300, 600, 300, 600, 300, 600]); } catch (x) {}
+        ring.t = setTimeout(ringStop, 90000);
+      }
+      ['pointerdown', 'keydown'].forEach(function(ev) { document.addEventListener(ev, function() { try { if (!ring.ac) ring.ac = new (window.AudioContext || window.webkitAudioContext)(); if (ring.ac.state === 'suspended') ring.ac.resume(); } catch (x) {} }, true); });
+      window.addEventListener('message', function(e) {
+        if (!e.data || !(e.source === frame.contentWindow || /\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin))) return;
+        if (e.data.zub === 'askNotify') { showBar(); return; }
+        if (e.data.zub === 'ringStop') { ringStop(); return; }
+        if (e.data.zub !== 'notify') return;
+        if (e.data.call) {
+          ringStart();
+          if (!flash) { var on2 = false; flash = setInterval(function() { on2 = !on2; document.title = on2 ? '\uD83D\uDCDE Incoming call' : baseTitle; }, 800); }
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              ring.n = new Notification(String(e.data.title || 'Incoming call').slice(0, 120), { body: String(e.data.body || '').slice(0, 200), tag: 'zub-call', renotify: true, requireInteraction: true });
+              ring.n.onclick = function() { window.focus(); ringStop(); };
+            } catch (x) {}
+          }
+          return;
+        }
+        var title = String(e.data.title || 'New message').slice(0, 120), body = String(e.data.body || '').slice(0, 200);
+        if (document.hidden || !document.hasFocus()) {
+          unread++;
+          if (!flash) {
+            var on = false;
+            flash = setInterval(function() { on = !on; document.title = on ? '(' + unread + ') New message' : baseTitle; }, 1000);
+          }
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              var n = new Notification(title, { body: body, tag: e.data.tag || 'zub', renotify: true });
+              n.onclick = function() { window.focus(); try { frame.contentWindow.postMessage({ zub: 'openFounders' }, '*'); } catch (x) {} n.close(); };
+            } catch (x) {}
+          }
+        }
+      });
+    })();
+
+    // iPhone / iPad in Safari (not yet installed): show how to add it to the Home Screen
+    (function() {
+      try {
+        var ua = navigator.userAgent || '';
+        var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var installed = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        var seen = false; try { seen = localStorage.getItem('zubIosInstallSeen') === '1'; } catch (e) {}
+        if (!ios || installed || seen || CAP_MODE) return;
+        var b = document.getElementById('ios-install');
+        setTimeout(function() { b.style.display = 'flex'; }, 4000);
+        document.getElementById('ios-install-x').onclick = function() {
+          b.style.display = 'none';
+          try { localStorage.setItem('zubIosInstallSeen', '1'); } catch (e) {}
+        };
+      } catch (e) {}
+    })();
+
+    // Location for the portal's personal greeting (Google blocks location inside its own frame, so the app asks this page)
+    window.addEventListener('message', function(e) {
+      if (!e.data || e.data.zub !== 'getLocation' || !e.source) return;
+      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin)) return;
+      var reply = function(m) { try { e.source.postMessage(m, e.origin); } catch (x) {} };
+      if (!navigator.geolocation) { reply({ zub: 'location', error: 'unsupported' }); return; }
+      navigator.geolocation.getCurrentPosition(
+        function(p) { reply({ zub: 'location', lat: p.coords.latitude, lng: p.coords.longitude }); },
+        function(err) { reply({ zub: 'location', error: String(err && err.code) }); },
+        { timeout: 8000, maximumAge: 1800000 });
+    });
+
+    // Fallback: hide loader after 8 seconds regardless
+    setTimeout(function() {
+      var loader = document.getElementById('loader');
+      if (loader) { loader.classList.add('hidden'); setTimeout(function(){ loader.style.display='none'; }, 450); }
+    }, 8000);
+  </script>
+  <script>
+(function(){
+
+/* Live evidence camera. It runs on this page (not inside the portal frame) because Google blocks the camera inside Apps Script pages.
+   The photo is stamped, fingerprinted and sent to the portal's server, which runs the same AI checks as always. */
+var D = null, stream = null, tick = null, blob = null, hash = '', capturedAt = 0, shotUrl = '';
+function $(id){ return document.getElementById('cap-' + id); }
+function pad(n){ return n < 10 ? '0' + n : '' + n; }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function nowMs(){ return Date.now() + D.offset; }
+function stampText(ms){
+  var d = new Date(ms + D.tz * 60000), M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var g = D.tz / 60, gs = 'GMT' + (g >= 0 ? '+' : '-') + Math.abs(g);
+  return pad(d.getUTCDate()) + ' ' + M[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + '  ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' ' + gs;
+}
+function setState(state, html, buttons){
+  $('video').style.display = state === 'live' ? '' : 'none';
+  $('clock').style.display = state === 'live' ? '' : 'none';
+  $('shot').style.display = state === 'review' ? '' : 'none';
+  $('msg').style.display = (state === 'live' || state === 'review') ? 'none' : 'flex';
+  if (html != null) $('msg').innerHTML = html;
+  $('bar').innerHTML = (buttons || []).map(function(b){ return '<button class="' + (b[2] || '') + '" onclick="' + b[1] + '">' + b[0] + '</button>'; }).join('');
+}
+function stop(){
+  if (stream) { try { stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {} stream = null; }
+  if (tick) { clearInterval(tick); tick = null; }
+}
+function startCamera(){
+  stop(); setState('loading', '<div class="spin"></div><div>Opening the camera&hellip;</div>', []);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setState('error', '<div>This browser cannot open the live camera. Please use Chrome or Safari.</div>', []); return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    .then(function(s){
+      stream = s; var v = $('video'); v.srcObject = s; var started = false;
+      var go = function(){
+        if (started || stream !== s) return; started = true;
+        setState('live', null, [['&#128247; Snap', 'capApi.snap()']]);
+        tick = setInterval(function(){ $('clock').textContent = stampText(nowMs()) + '   ·   code ' + D.code; }, 500);
+      };
+      v.onloadeddata = go; var pr = v.play(); if (pr && pr.catch) pr.catch(function(){});
+      setTimeout(function(){ if (!started && stream === s) { stop(); setState('error', '<div>The camera did not start. Close other apps that may be using it, then try again.</div>', [['Try again', 'capApi.startCamera()']]); } }, 7000);
+    })
+    .catch(function(err){
+      var nm = err && err.name ? err.name : '';
+      setState('error', '<div>The camera is blocked (' + esc(nm) + '). Tap the lock icon beside the address bar, set <b>Camera</b> to <b>Allow</b>, then try again.</div>', [['Try again', 'capApi.startCamera()']]);
+    });
+}
+function dHash(c){
+  var m = document.createElement('canvas'); m.width = 36; m.height = 32; m.getContext('2d').drawImage(c, 0, 0, 36, 32);
+  var s = document.createElement('canvas'); s.width = 9; s.height = 8; var g = s.getContext('2d'); g.drawImage(m, 0, 0, 9, 8);
+  var d = g.getImageData(0, 0, 9, 8).data, gr = [], i, x, y, bits = '', hex = '';
+  for (i = 0; i < 72; i++) gr.push(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+  for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) bits += gr[y * 9 + x] < gr[y * 9 + x + 1] ? '1' : '0';
+  for (i = 0; i < 64; i += 4) hex += parseInt(bits.substr(i, 4), 2).toString(16);
+  return hex;
+}
+function stampImage(c, tms){
+  var g = c.getContext('2d'), w = c.width, h = c.height, fs = Math.max(14, Math.round(w * 0.027)), pad2 = Math.round(fs * 0.5), bh = fs * 2 + pad2 * 3;
+  g.fillStyle = 'rgba(0,0,0,0.70)'; g.fillRect(0, h - bh, w, bh); g.textBaseline = 'top';
+  g.font = 'bold ' + fs + 'px Arial, sans-serif'; g.fillStyle = '#ffeb3b';
+  g.fillText(stampText(tms) + '   ID ' + D.code, pad2, h - bh + pad2);
+  g.font = fs + 'px Arial, sans-serif'; g.fillStyle = '#ffffff';
+  var line = (D.staffName || '') + '  |  ' + (D.respTitle || '') + '  |  ' + (D.company || '');
+  while (line.length > 8 && g.measureText(line).width > w - pad2 * 2) line = line.slice(0, -2);
+  g.fillText(line, pad2, h - bh + pad2 * 2 + fs);
+}
+function snap(){
+  var v = $('video'); if (!v.videoWidth) return;
+  var sc = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+  var c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  var tms = nowMs(); hash = dHash(c); capturedAt = tms; stampImage(c, tms);
+  c.toBlob(function(b){
+    if (!b) { setState('error', '<div>Could not prepare the photo. Please try again.</div>', [['Try again', 'capApi.startCamera()']]); return; }
+    blob = b; if (shotUrl) { try { URL.revokeObjectURL(shotUrl); } catch (e) {} } shotUrl = URL.createObjectURL(b);
+    $('shot').src = shotUrl; stop(); setState('review', null, [['&#8635; Retake', 'capApi.startCamera()', 'alt'], ['&#10003; Use this photo', 'capApi.useIt()', 'go']]);
+  }, 'image/jpeg', 0.82);
+}
+function resultCard(cls, title, body){ return '<div class="card ' + cls + '"><h3>' + title + '</h3>' + body + '</div>'; }
+function useIt(){
+  if (!blob) return;
+  setState('loading', '<div class="spin"></div><div>Sending the photo and checking it with AI&hellip; this can take up to a minute.</div>', []);
+  var rd = new FileReader();
+  rd.onload = function(e){
+    var b64 = String(e.target.result).split(',')[1];
+    var payload = { action: 'saveEvidenceCapture', token: D.token, p: {
+      captureId: D.captureId, staffName: D.staffName, company: D.company, date: D.date, respNo: D.respNo, respTitle: D.respTitle,
+      base64: b64, fileName: 'evidence_' + Date.now() + '.jpg', dHash: hash, capturedAt: capturedAt, source: 'camera' } };
+    fetch(D.execUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+      .then(function(r){ return r.text(); })
+      .then(function(t){ var r; try { r = JSON.parse(t); } catch (e) { r = { success: false, error: 'The server did not answer properly. Open the portal once to check it is running, then try again.' }; } show(r); })
+      .catch(function(err){ show({ success: false, error: 'Could not reach the server (' + err.message + '). Check your connection and try again.' }); });
+  };
+  rd.readAsDataURL(blob);
+}
+function show(r){
+  var vr = (r && r.verify) || {};
+  if (r && r.success && vr.verdict === 'Verified') {
+    setState('done', resultCard('ok', '&#9989; Evidence accepted' + (vr.confidence != null ? ' (' + vr.confidence + '%)' : ''), '<p>' + esc(vr.reason || '') + '</p><p>You can close this tab and go back to the portal. Refresh the portal to see the update.</p>'), [['Close', 'window.close()']]);
+  } else if (r && r.success) {
+    setState('done', resultCard('rev', '&#9203; Sent for review', '<p>' + esc(vr.reason || '') + '</p><p>' + (vr.flags || []).map(esc).join('<br>') + '</p><p>The superadmin will review it. Go back to the portal and refresh.</p>'), [['Close', 'window.close()']]);
+  } else if (r && r.rejected) {
+    setState('done', resultCard('bad', '&#128683; Rejected by AI', '<p>' + esc(r.error || '') + '</p>'), [['Snap a new photo', 'capApi.newSession()']]);
+  } else {
+    var again = r && (r.expired || r.duplicate || r.rejected);
+    setState('done', resultCard('bad', '&#10060; Evidence not saved', '<p>' + esc((r && r.error) || 'No response from the server.') + '</p>'), again ? [['Back to the portal', 'window.close()']] : [['Try again', 'capApi.startCamera()'], ['Close', 'window.close()', 'alt']]);
+  }
+}
+function newSession(){
+  setState('done', resultCard('rev', 'Start again from the portal', '<p>For a new photo, go back to the portal, open the task and tap <b>Snap evidence</b> again.</p>'), [['Close', 'window.close()']]);
+}
+function init(){
+  try {
+    var h = location.hash.replace(/^#/, ''); var m = /(?:^|&)d=([^&]+)/.exec(h);
+    if (!m) throw new Error('missing');
+    var j = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
+    D = JSON.parse(j);
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}   /* keep the sign-in token out of the address bar */
+  } catch (e) { D = null; }
+  if (!D || !D.token || !D.execUrl || !D.captureId) {
+    setState('error', '<div>This page must be opened from the portal. Go to the portal, open the task and tap <b>Snap evidence</b>.</div>', []); return;
+  }
+  $('task').textContent = (D.respTitle || '') + '  ·  ' + (D.staffName || '');
+  startCamera();
+}
+window.capApi = { snap: snap, startCamera: startCamera, useIt: useIt, newSession: newSession, init: init };
+})();
+    if (CAP_MODE) window.capApi.init();
+  </script>
+  <script src="media-host.js"></script>   <!-- in-app calls and the meeting recorder -->
+</body>
+</html>
