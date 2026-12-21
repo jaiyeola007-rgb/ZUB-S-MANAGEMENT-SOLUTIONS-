@@ -15,6 +15,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;   /* this file belongs on the GitHub page, not in Apps Script: there it does nothing */
   if (window.__zubMediaHost) return; window.__zubMediaHost = 1;
 
   /* ── link with the portal ─────────────────────────────────────────── */
@@ -38,6 +39,8 @@
     /* incoming-call ring, tab-title flash and browser notification, so calls are heard even when the portal is in a background tab
        (skipped if the page's own index.html already does it) */
     if (!window.__zubWrapRing && (d.zub === 'notify' || d.zub === 'ringStop' || d.zub === 'askNotify')) { RING.handle(d); }
+    /* r232: hand the sign-in to the DRGL phone app, so it can ring for calls while it is closed */
+    if (d.zub === 'session' && window.DRGLAndroid && window.DRGLAndroid.setSession) { try { window.DRGLAndroid.setSession(String(d.exec || ''), String(d.token || ''), String(d.name || '')); } catch (x) {} return; }
     if (d.zub === 'mediaHello') { PORTAL = e.source; PORTAL_ORIGIN = e.origin; tell({ zub: 'mediaReady', v: 1 }); return; }
     if (e.source !== PORTAL) return;
     if (d.zub === 'rpcRes' && RPC[d.id]) { RPC[d.id](d.ok, d.res); return; }
@@ -175,6 +178,7 @@
   CALL.connect = function (p, offer, remoteSdp) {
     var old = CALL.peers[p.email]; if (old) { try { old.pc.close(); } catch (e) {} }
     var pc = new RTCPeerConnection({ iceServers: CALL.ice }), P = { pc: pc, name: p.name, at: Date.now(), up: false };
+    setTimeout(function () { if (CALL.peers[p.email] === P && !P.up && pc.connectionState !== 'failed') CALL.status(p.email, 'Connecting through the relay\u2026'); }, 9000);
     CALL.peers[p.email] = P; CALL.tile(p.email, p.name);
     CALL.local.getTracks().forEach(function (t) { pc.addTrack(t, CALL.local); });
     pc.ontrack = function (ev) {
