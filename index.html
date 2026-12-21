@@ -178,10 +178,43 @@
         bar.style.display = 'none';
         try { localStorage.setItem('zubNotifyNo', '1'); } catch (e) {}
       };
+      /* incoming-call ring from this page, so it is heard even when the portal is in a background tab */
+      window.__zubWrapRing = 1;   /* this page rings for calls itself */
+      var ring = { ac: null, g: null, n: null, t: null };
+      function ringStop() {
+        try { if (ring.g) ring.g.disconnect(); } catch (x) {} ring.g = null;
+        try { if (ring.n) ring.n.close(); } catch (x) {} ring.n = null;
+        if (ring.t) { clearTimeout(ring.t); ring.t = null; }
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (x) {}
+      }
+      function ringStart() {
+        ringStop();
+        try {
+          if (!ring.ac) ring.ac = new (window.AudioContext || window.webkitAudioContext)();
+          if (ring.ac.state === 'suspended') ring.ac.resume();
+          var ac = ring.ac, t0 = ac.currentTime + 0.05, g0 = ac.createGain(); g0.connect(ac.destination); ring.g = g0;
+          for (var i = 0; i < 30; i++) [0, 0.4].forEach(function(off) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = off ? 480 : 440; g.gain.value = 0.16; o.connect(g); g.connect(g0); o.start(t0 + i * 3 + off); o.stop(t0 + i * 3 + off + 0.35); });
+        } catch (x) {}
+        try { if (navigator.vibrate) navigator.vibrate([600, 300, 600, 300, 600, 300, 600]); } catch (x) {}
+        ring.t = setTimeout(ringStop, 90000);
+      }
+      ['pointerdown', 'keydown'].forEach(function(ev) { document.addEventListener(ev, function() { try { if (!ring.ac) ring.ac = new (window.AudioContext || window.webkitAudioContext)(); if (ring.ac.state === 'suspended') ring.ac.resume(); } catch (x) {} }, true); });
       window.addEventListener('message', function(e) {
-        if (e.source !== frame.contentWindow || !e.data) return;
+        if (!e.data || !(e.source === frame.contentWindow || /\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin))) return;
         if (e.data.zub === 'askNotify') { showBar(); return; }
+        if (e.data.zub === 'ringStop') { ringStop(); return; }
         if (e.data.zub !== 'notify') return;
+        if (e.data.call) {
+          ringStart();
+          if (!flash) { var on2 = false; flash = setInterval(function() { on2 = !on2; document.title = on2 ? '\uD83D\uDCDE Incoming call' : baseTitle; }, 800); }
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              ring.n = new Notification(String(e.data.title || 'Incoming call').slice(0, 120), { body: String(e.data.body || '').slice(0, 200), tag: 'zub-call', renotify: true, requireInteraction: true });
+              ring.n.onclick = function() { window.focus(); ringStop(); };
+            } catch (x) {}
+          }
+          return;
+        }
         var title = String(e.data.title || 'New message').slice(0, 120), body = String(e.data.body || '').slice(0, 200);
         if (document.hidden || !document.hasFocus()) {
           unread++;
@@ -365,5 +398,6 @@ window.capApi = { snap: snap, startCamera: startCamera, useIt: useIt, newSession
 })();
     if (CAP_MODE) window.capApi.init();
   </script>
+  <script src="media-host.js"></script>   <!-- in-app calls and the meeting recorder -->
 </body>
 </html>
